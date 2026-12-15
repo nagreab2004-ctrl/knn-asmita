@@ -1,0 +1,129 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>KNN Predictor</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Poppins', system-ui, sans-serif;
+      min-height: 100vh;
+      display: flex; align-items: center; justify-content: center;
+      padding: 24px;
+      color: #1e1b4b;
+      background: linear-gradient(135deg, #6366f1 0%, #8b5cf6 45%, #ec4899 100%);
+      background-attachment: fixed;
+    }
+    .card {
+      width: 100%; max-width: 460px;
+      background: rgba(255,255,255,.95);
+      border-radius: 24px;
+      padding: 36px 32px;
+      box-shadow: 0 25px 60px rgba(30,27,75,.35);
+    }
+    .badge {
+      display: inline-block; font-size: 12px; font-weight: 600; letter-spacing: .06em;
+      text-transform: uppercase; color: #6366f1; background: #eef2ff;
+      padding: 6px 12px; border-radius: 999px; margin-bottom: 14px;
+    }
+    h1 { font-size: 26px; font-weight: 700; line-height: 1.25; }
+    .sub { color: #6b7280; font-size: 14px; margin: 8px 0 26px; }
+    label { display: block; font-size: 13px; font-weight: 600; margin-bottom: 6px; }
+    .field { margin-bottom: 18px; }
+    input {
+      width: 100%; padding: 13px 16px; font: inherit; font-size: 15px;
+      border: 2px solid #e5e7eb; border-radius: 12px; outline: none;
+      transition: border-color .2s, box-shadow .2s;
+    }
+    input:focus { border-color: #8b5cf6; box-shadow: 0 0 0 4px rgba(139,92,246,.15); }
+    button {
+      width: 100%; padding: 14px; margin-top: 6px;
+      font: inherit; font-size: 16px; font-weight: 600; color: #fff;
+      background: linear-gradient(135deg, #6366f1, #8b5cf6);
+      border: 0; border-radius: 12px; cursor: pointer;
+      transition: transform .15s, box-shadow .2s, opacity .2s;
+      box-shadow: 0 8px 20px rgba(99,102,241,.4);
+    }
+    button:hover { transform: translateY(-2px); }
+    button:disabled { opacity: .6; cursor: wait; transform: none; }
+    #result { margin-top: 24px; display: none; text-align: center; padding: 22px; border-radius: 16px; }
+    #result.good { background: #ecfdf5; border: 2px solid #10b981; }
+    #result.bad  { background: #fef2f2; border: 2px solid #ef4444; }
+    #result.err  { background: #fffbeb; border: 2px solid #f59e0b; color: #92400e; font-size: 14px; }
+    .emoji { font-size: 38px; }
+    .label { font-size: 24px; font-weight: 700; margin: 4px 0; }
+    .good .label { color: #047857; } .bad .label { color: #b91c1c; }
+    .conf { font-size: 13px; color: #4b5563; margin-bottom: 14px; }
+    .bar { height: 10px; background: #e5e7eb; border-radius: 999px; overflow: hidden; margin: 6px 0 12px; }
+    .bar > div { height: 100%; width: 0; border-radius: 999px; transition: width .6s ease; }
+    .good .bar > div { background: #10b981; } .bad .bar > div { background: #ef4444; }
+    .row { display: flex; justify-content: space-between; font-size: 12px; color: #6b7280; }
+    footer { text-align: center; margin-top: 22px; font-size: 12px; color: #9ca3af; }
+  </style>
+</head>
+<body>
+  <main class="card">
+    <span class="badge">K-Nearest Neighbors</span>
+    <h1>Smart Prediction App</h1>
+    <p class="sub">Enter the details below and let the KNN model predict the outcome.</p>
+
+    <form id="form">
+      <div class="field">
+        <label for="cgpa">CGPA (0 – 10)</label>
+        <input type="number" id="cgpa" name="cgpa" step="0.01" min="0" max="10" placeholder="e.g. 7.5" required>
+      </div>
+      <div class="field">
+        <label for="iq">IQ Score</label>
+        <input type="number" id="iq" name="iq" step="1" min="1" max="300" placeholder="e.g. 120" required>
+      </div>
+      <button type="submit" id="btn">Predict</button>
+    </form>
+
+    <div id="result"></div>
+    <footer>Built with Flask &amp; scikit-learn</footer>
+  </main>
+
+  <script>
+    const form = document.getElementById('form');
+    const btn = document.getElementById('btn');
+    const box = document.getElementById('result');
+
+    form.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      btn.disabled = true; btn.textContent = 'Predicting…';
+      try {
+        const res = await fetch('/predict', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ cgpa: form.cgpa.value, iq: form.iq.value })
+        });
+        const d = await res.json();
+        box.style.display = 'block';
+        if (!res.ok) {
+          box.className = 'err'; box.textContent = d.error || 'Something went wrong.';
+          return;
+        }
+        const good = d.prediction === 1;
+        box.className = good ? 'good' : 'bad';
+        const rows = Object.entries(d.probabilities)
+          .map(([k, v]) => `<div class="row"><span>${k}</span><span>${v}%</span></div>`).join('');
+        box.innerHTML = `
+          <div class="emoji">${good ? '🎉' : '📉'}</div>
+          <div class="label">${d.label}</div>
+          <div class="conf">Confidence: ${d.confidence}%</div>
+          <div class="bar"><div id="fill"></div></div>
+          ${rows}`;
+        requestAnimationFrame(() => document.getElementById('fill').style.width = d.confidence + '%');
+      } catch (err) {
+        box.style.display = 'block'; box.className = 'err';
+        box.textContent = 'Network error. Please try again.';
+      } finally {
+        btn.disabled = false; btn.textContent = 'Predict';
+      }
+    });
+  </script>
+</body>
+</html>
