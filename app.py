@@ -11,10 +11,10 @@ warnings.filterwarnings("ignore")
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 MODEL_PATH = os.path.join(BASE_DIR, "knn.pkl")
 
-# Class labels the model predicts (0 / 1). Change the text if your model means something else.
+
 CLASS_LABELS = {0: "Not Placed", 1: "Placed"}
 
-# Input features, in the exact order the model was trained on.
+
 FEATURES = ["cgpa", "iq"]
 
 app = Flask(__name__)
